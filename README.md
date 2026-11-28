@@ -27,9 +27,11 @@ npm run fetch && npm run build-data && npm run validate-data
 
 ## How it updates
 
-`.github/workflows/nightly.yml` is scheduled at four UTC times. The first step (`scripts/gate.ts`)
-reads Chicago local time and lets exactly one 1 AM run and one 5 AM run through per Chicago date, in
-both CST and CDT. A manual **Actions → nightly → Run workflow** always runs. Each run rebuilds the
+`.github/workflows/nightly.yml` is scheduled at eight UTC times between about 1 and 7 AM Chicago,
+at odd minutes. GitHub often starts scheduled runs hours late (worst at the top of the hour), so the
+extra tries give it more chances to land early. The first step (`scripts/gate.ts`) reads Chicago
+local time and lets through the first run of the 1–4 AM window and the first from 5 AM on per
+Chicago date, in both CST and CDT; the rest skip in seconds. A manual **Actions → nightly → Run workflow** always runs. Each run rebuilds the
 whole current matchup period from ESPN, validates every file, commits `public/data/` if it changed,
 and deploys to Pages. Past weeks are frozen once final.
 
