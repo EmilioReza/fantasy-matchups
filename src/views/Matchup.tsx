@@ -432,40 +432,109 @@ function BoxScore(props: {
   );
 }
 
-/** Add a free agent to this team's what-if lineup. Lists games left this week so pickups are easy to compare. */
+type FaSort = 'proj' | 'fpg' | 'last15';
+
+/** Add a free agent to this team's what-if lineup: a searchable list with games left and projected points this week. */
 function PickupPicker({ core, week, teamId, ov, onChange }: { core: Core; week: Week; teamId: number; ov: MatchupOverrides; onChange: (ov: MatchupOverrides) => void }) {
+  const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
+  const [sort, setSort] = useState<FaSort>('proj');
+  const [limit, setLimit] = useState(12);
   const team = core.teams.get(teamId);
-  const open = new Set(week.dates.filter((d) => !week.finalDates.includes(d)));
-  const options = core.freeAgents
-    .filter((p) => ov[p.playerId]?.addTo == null)
-    .map((p) => ({ p, left: (core.schedule.proTeams[p.proTeam]?.games ?? []).filter((d) => open.has(d)).length }))
-    .filter(({ p }) => !q || p.name.toLowerCase().includes(q.toLowerCase()));
+  const rows = useMemo(
+    () =>
+      core.freeAgents.map((p) => {
+        const row = pickupRow(p, week, core.schedule.proTeams[p.proTeam]?.games ?? []);
+        return { p, fpg: row.fpg, left: row.remaining.length, proj: row.fpg * row.remaining.reduce((a, g) => a + g.p, 0) };
+      }),
+    [core, week],
+  );
   if (!core.freeAgents.length) return null;
+  const owner = team?.owner || team?.name || 'this team';
+  if (!open) {
+    return (
+      <div class="pickup">
+        <button type="button" class="btn pickup-open" onClick={() => setOpen(true)}>+ Add a free agent to {owner}'s lineup</button>
+      </div>
+    );
+  }
+  const ql = q.trim().toLowerCase();
+  const key = (r: (typeof rows)[number]) => (sort === 'proj' ? r.proj : sort === 'fpg' ? r.fpg : r.p.fpgLast15 ?? -1);
+  const shown = rows
+    .filter((r) => ov[r.p.playerId]?.addTo == null)
+    .filter((r) => !ql || r.p.name.toLowerCase().includes(ql) || r.p.proTeam.toLowerCase() === ql || r.p.positions.some((x) => x.toLowerCase() === ql))
+    .sort((a, b) => key(b) - key(a));
+  const sortBtn = (k: FaSort, label: string) => (
+    <button type="button" aria-pressed={sort === k} onClick={() => setSort(k)}>{label}</button>
+  );
   return (
-    <div class="pickup">
-      <label class="field pickup-field">
-        <span>Add a free agent to {team?.name ?? 'this team'}</span>
-        <input type="search" placeholder="Search free agents" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} aria-label="Search free agents" />
-      </label>
-      <select
-        aria-label={`Free agent to add to ${team?.name ?? 'this team'}`}
-        value=""
-        onChange={(e) => {
-          const v = Number((e.target as HTMLSelectElement).value);
-          if (v) {
-            onChange(setPickup(ov, v, teamId));
-            setQ('');
-          }
-        }}
-      >
-        <option value="">{options.length ? `Choose from ${options.length} free agents…` : 'No matches'}</option>
-        {options.map(({ p, left }) => (
-          <option value={p.playerId}>
-            {p.name} · {p.positions.join('/')} {p.proTeam} · {fmt1(playerFpg(p))} FP/G · {left} G left{p.injuryStatus !== 'ACTIVE' ? ` · ${p.injuryStatus.replace(/_/g, ' ').toLowerCase()}` : ''}
-          </option>
-        ))}
-      </select>
+    <div class="pickup is-open">
+      <div class="pickup-head">
+        <h3 class="pickup-title">Free agents</h3>
+        <input
+          type="search"
+          class="pickup-search"
+          placeholder="Search name, team or position"
+          value={q}
+          onInput={(e) => { setQ((e.target as HTMLInputElement).value); setLimit(12); }}
+          aria-label="Search free agents"
+        />
+        <div class="seg" role="group" aria-label="Sort free agents by">
+          {sortBtn('proj', 'Projected')}
+          {sortBtn('fpg', 'FP/G')}
+          {sortBtn('last15', 'Last 15')}
+        </div>
+        <button type="button" class="link-btn pickup-close" onClick={() => setOpen(false)}>Close</button>
+      </div>
+      <div class="table-wrap">
+        <table class="box-table fa-table">
+          <thead>
+            <tr>
+              <th scope="col" class="col-player">Player</th>
+              <th scope="col" class="num">FP/G</th>
+              <th scope="col" class="num">Last 15</th>
+              <th scope="col" class="num">Games left</th>
+              <th scope="col" class="num" title="FP/G × expected games left this week">Proj</th>
+              <th scope="col"><span class="sr-only">Add</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {shown.slice(0, limit).map((r) => (
+              <tr class={r.left ? '' : 'is-off'}>
+                <th scope="row" class="col-player">
+                  <span class="pl">
+                    <Headshot playerId={r.p.playerId} />
+                    <span class="pl-text">
+                      <span class="pl-name">{r.p.name}</span>
+                      <span class="pl-meta">
+                        <span class="slot-tag">{r.p.positions.join('/')}</span> {r.p.proTeam}
+                        <StatusChip status={r.p.injuryStatus} />
+                      </span>
+                    </span>
+                  </span>
+                </th>
+                <td class="num">{fmt1(r.fpg)}</td>
+                <td class="num" title={r.p.fpgLast15 ? undefined : 'No games in the last 15 days'}>{r.p.fpgLast15 ? fmt1(r.p.fpgLast15) : '–'}</td>
+                <td class="num">{r.left}</td>
+                <td class="num strong">{fmt1(r.proj)}</td>
+                <td class="fa-add">
+                  <button type="button" class="btn fa-add-btn" onClick={() => onChange(setPickup(ov, r.p.playerId, teamId))} aria-label={`Add ${r.p.name} to ${owner}'s lineup`}>
+                    Add
+                  </button>
+                </td>
+              </tr>
+            ))}
+            {!shown.length && (
+              <tr><td colSpan={6} class="muted">No free agents match “{q}”.</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+      {shown.length > limit && (
+        <button type="button" class="link-btn pickup-more" onClick={() => setLimit(limit + 20)}>
+          Show more ({shown.length - limit} left)
+        </button>
+      )}
     </div>
   );
 }

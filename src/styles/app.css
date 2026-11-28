@@ -130,7 +130,7 @@ thead .col-player, tfoot .col-player { background: var(--surface-2); }
 .is-bench .headshot { opacity: .5; }
 .pl { display: flex; align-items: center; gap: 8px; }
 .pl-text { min-width: 0; }
-.headshot { flex: none; width: 36px; height: 26px; object-fit: cover; object-position: top; border-radius: 6px; background: var(--surface-2); }
+.headshot { flex: none; width: 50px; height: 37px; object-fit: cover; object-position: top; border-radius: 6px; background: var(--surface-2); }
 .is-bench td.day-cell.locked { color: var(--muted); }
 .is-off { opacity: .65; }
 .col-day { text-align: center !important; min-width: 54px; }
@@ -181,10 +181,21 @@ article > .card { margin-top: 14px; overflow: hidden; }
 }
 
 /* What-if pickups */
-.pickup { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; padding: 12px 14px; border-top: 1px solid var(--line); }
-.pickup-field { flex: 1 1 200px; }
-.pickup-field input, .pickup select { width: 100%; min-height: 34px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--fg); font: inherit; }
-.pickup select { flex: 2 1 260px; width: auto; max-width: 100%; }
+.pickup { padding: 12px 14px; border-top: 1px solid var(--line); }
+.pickup.is-open { padding: 0; }
+.pickup-open { color: var(--muted); border-style: dashed; }
+.pickup-open:hover { color: var(--fg); }
+.pickup-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 12px 14px; background: var(--surface-2); border-bottom: 1px solid var(--line); }
+.pickup-title { margin: 0; font-size: 15px; font-weight: 700; }
+.pickup-search { flex: 1 1 200px; min-height: 34px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--fg); font: inherit; }
+.pickup-head .seg button { padding: 5px 10px; min-height: 30px; }
+.pickup-close { margin-left: auto; }
+.fa-table { max-width: 820px; }
+.fa-table .col-player { min-width: 190px; }
+.fa-table td.num { width: 70px; }
+.fa-add { width: 64px; text-align: right; }
+.fa-add-btn { min-height: 30px; padding: 4px 12px; font-size: 13px; font-weight: 600; color: var(--home); border-color: var(--home); }
+.pickup-more { display: block; margin: 10px 14px 12px; }
 .pl-remove { margin-left: 6px; padding: 0 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-2); color: var(--muted); font: inherit; line-height: 1.3; cursor: pointer; }
 .pl-remove:hover { color: var(--fg); }
 
@@ -231,3 +242,12 @@ td.day-cell.live::after { content: ""; position: absolute; top: 4px; right: 4px;
 .rec-key { display: inline-block; padding: 0 4px; border-radius: 4px; font-variant-numeric: tabular-nums; }
 .rec-table td.rec-cell, .rec-table td.muted { text-align: center; }
 @media (max-width: 560px) { .cal { padding: 4px 6px 0; } .cal-tick { font-size: 19px; } .cal-axis { font-size: 19px; } .cal-diag-label { font-size: 18px; } .rec-stat-n { font-size: 28px; } }
+
+/* My matchup button */
+.my-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 10px; white-space: nowrap; border-color: var(--home); color: var(--home); font-weight: 600; }
+.my-btn:hover { border-color: var(--home); background: color-mix(in srgb, var(--home) 10%, var(--surface)); }
+@media (max-width: 560px) {
+  .my-btn span { display: none; }
+  .my-btn { width: 36px; padding: 0; justify-content: center; }
+  .asof { max-width: 110px; }
+}

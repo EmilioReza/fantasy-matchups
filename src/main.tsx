@@ -2,7 +2,8 @@ import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import './styles/tokens.css';
 import './styles/app.css';
-import { loadCore, type Core } from './data.ts';
+import { loadCore, loadWeek, type Core } from './data.ts';
+import { useMyTeam } from './myTeam.ts';
 import { liveRefresh } from './live.ts';
 import { asOf } from './format.ts';
 import { MODEL } from './lib/model.ts';
@@ -90,6 +91,31 @@ function RefreshButton({ core, onDone }: { core: Core; onDone: () => void }) {
   );
 }
 
+/** Jumps to this week's matchup for the viewer's team (Emilio by default; change it on the scoreboard). */
+function MyMatchupButton({ core }: { core: Core }) {
+  const [myTeam] = useMyTeam(core);
+  const period = core.meta.currentMatchupPeriod;
+  const [mid, setMid] = useState<number | null>(null);
+  useEffect(() => {
+    setMid(null);
+    if (!myTeam) return;
+    let live = true;
+    loadWeek(period).then(
+      (w) => live && setMid(w.matchups.find((m) => m.home.teamId === myTeam || m.away.teamId === myTeam)?.matchupId ?? null),
+      () => {},
+    );
+    return () => { live = false; };
+  }, [myTeam, period, core]);
+  if (!myTeam || mid == null) return null;
+  const who = core.teams.get(myTeam)?.owner;
+  return (
+    <a class="btn my-btn" href={`#/week/${period}/matchup/${mid}`} title={`${who ? `${who}'s` : 'My'} week ${period} matchup`}>
+      <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="currentColor" /><path d="M4 21a8 8 0 0 1 16 0Z" fill="currentColor" /></svg>
+      <span>My matchup</span>
+    </a>
+  );
+}
+
 function RefreshError({ msg, onClose }: { msg: string; onClose: () => void }) {
   return (
     <div class="refresh-err" role="alert">
@@ -120,6 +146,7 @@ function Header({ core, onRefreshed }: { core: Core | null; onRefreshed: () => v
                 <time dateTime={generated}>{asOf(generated)}</time>
               </span>
             )}
+            {core && <MyMatchupButton core={core} />}
             {core && <RefreshButton core={core} onDone={onRefreshed} />}
             <ThemeToggle />
           </div>

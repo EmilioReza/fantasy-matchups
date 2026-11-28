@@ -60,10 +60,10 @@ export function Headshot({ playerId }: { playerId: number }) {
   return (
     <img
       class="headshot"
-      src={`https://a.espncdn.com/combiner/i?img=/i/headshots/nba/players/full/${playerId}.png&w=96&h=70&cb=1`}
+      src={`https://a.espncdn.com/combiner/i?img=/i/headshots/nba/players/full/${playerId}.png&w=130&h=96&cb=1`}
       alt=""
-      width={36}
-      height={26}
+      width={50}
+      height={37}
       loading="lazy"
       decoding="async"
       onError={(e) => ((e.currentTarget as HTMLImageElement).style.visibility = 'hidden')}

@@ -2,23 +2,9 @@ import { useEffect, useState } from 'preact/hooks';
 import type { Core } from '../data.ts';
 import { loadWeek } from '../data.ts';
 import { fmt0, fmt1, pctPair, shortRange } from '../format.ts';
-import { readKey, writeKey } from '../lib/overrides.ts';
+import { useMyTeam } from '../myTeam.ts';
 import type { Matchup, Side, Week } from '../lib/types.ts';
 import { TeamLogo, WinBar, WinPct, record } from './common.tsx';
-
-export const MY_TEAM_KEY = 'fmp:myTeam';
-
-export function useMyTeam(): [number | null, (id: number | null) => void] {
-  const [id, setId] = useState<number | null>(() => {
-    const v = Number(readKey(MY_TEAM_KEY));
-    return v > 0 ? v : null;
-  });
-  const set = (v: number | null) => {
-    writeKey(MY_TEAM_KEY, v ? String(v) : null);
-    setId(v);
-  };
-  return [id, set];
-}
 
 function SideRow({ core, side, final, win, upcoming }: { core: Core; side: Side; final: boolean; win: boolean; upcoming: boolean }) {
   const team = core.teams.get(side.teamId);
@@ -67,7 +53,7 @@ function MatchupCard({ core, week, m, mine }: { core: Core; week: Week; m: Match
 export function Scoreboard({ core, period }: { core: Core; period: number }) {
   const [week, setWeek] = useState<Week | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [myTeam, setMyTeam] = useMyTeam();
+  const [myTeam, setMyTeam] = useMyTeam(core);
   useEffect(() => {
     setWeek(null);
     setErr(null);
@@ -107,11 +93,11 @@ export function Scoreboard({ core, period }: { core: Core; period: number }) {
             </select>
           </label>
           <label class="field">
-            <span>My team</span>
+            <span>I am</span>
             <select value={myTeam ?? ''} onChange={(e) => setMyTeam(Number((e.target as HTMLSelectElement).value) || null)}>
-              <option value="">None</option>
+              <option value="">Nobody</option>
               {[...core.teams.values()].map((t) => (
-                <option value={t.teamId}>{t.name}</option>
+                <option value={t.teamId}>{t.owner || t.name}</option>
               ))}
             </select>
           </label>
