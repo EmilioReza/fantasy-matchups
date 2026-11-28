@@ -89,6 +89,8 @@ select, .btn { font: inherit; color: var(--fg); background: var(--surface); bord
 .band-mid { text-align: center; }
 .band-lead-label { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--board-muted); }
 .band-lead { font: 700 26px/1.1 var(--font-display); margin-bottom: 10px; }
+.band-mid .lead-home { text-align: left; } .band-mid .lead-away { text-align: right; } .band-mid .lead-tie { text-align: center; }
+.band-lead.lead-home { color: #7fb2ff; } .band-lead.lead-away { color: #ffab73; }
 .band-wp { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: baseline; font: 700 20px/1 var(--font-display); margin-bottom: 6px; }
 .band-wp .wp-name { font: 500 12px/1.2 var(--font-body); }
 .band-wp .c-home { color: #7fb2ff; } .band-wp .c-away { color: #ffab73; }

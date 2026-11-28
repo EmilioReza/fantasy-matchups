@@ -11,7 +11,7 @@ import {
 } from '../lib/overrides.ts';
 import { pickupRow } from '../lib/pickup.ts';
 import type { LineupRow, Matchup, Week } from '../lib/types.ts';
-import { Headshot, StatusChip, TeamLogo, WinBar, WinPct } from './common.tsx';
+import { Headshot, StatusChip, TeamLogo, WinBar, WinPct, firstName } from './common.tsx';
 
 type FpgSource = 'season' | 'last15';
 const FPG_KEY = 'fmp:fpgSource';
@@ -124,6 +124,9 @@ function Band({ core, calc, wp, week }: { core: Core; calc: TeamCalc[]; wp: { ho
   const final = week.status === 'final';
   const lead = round1(h.proj.projected - a.proj.projected);
   const leader = lead >= 0 ? th : ta;
+  const leaderName = leader.owner || firstName(leader.name);
+  // The lead sits on the leading team's side, in its colour.
+  const leadSide = lead === 0 ? 'tie' : lead > 0 ? 'home' : 'away';
   return (
     <section class="band" aria-live="polite" aria-label="Scoreboard">
       <div class="band-side band-home">
@@ -138,11 +141,11 @@ function Band({ core, calc, wp, week }: { core: Core; calc: TeamCalc[]; wp: { ho
       </div>
       <div class="band-mid">
         {final ? (
-          <div class="band-lead">{lead === 0 ? 'Tied' : `${leader.abbrev} won by ${fmt0(Math.abs(lead))}`}</div>
+          <div class={`band-lead lead-${leadSide}`}>{lead === 0 ? 'Tied' : `${leaderName} won by ${fmt0(Math.abs(lead))}`}</div>
         ) : (
           <>
-            <div class="band-lead-label">Projected {lead === 0 ? 'tie' : 'lead'}</div>
-            <div class="band-lead num">{lead === 0 ? '—' : <>{leader.abbrev} +{fmt1(Math.abs(lead))}</>}</div>
+            <div class={`band-lead-label lead-${leadSide}`}>Projected {lead === 0 ? 'tie' : 'lead'}</div>
+            <div class={`band-lead num lead-${leadSide}`}>{lead === 0 ? '—' : <>{leaderName} +{fmt1(Math.abs(lead))}</>}</div>
           </>
         )}
         {wp && !final && (
