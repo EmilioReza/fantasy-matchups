@@ -81,7 +81,12 @@ function useMatchupCalc(core: Core, week: Week | null, m: Matchup | undefined, o
         .map(([pid]) => core.players.get(Number(pid)))
         .filter((p) => p != null)
         .map((p) => pickupRow(p, week, core.schedule.proTeams[p.proTeam]?.games ?? []));
-      const rows = [...(m.lineups[teamId] ?? []), ...pickups];
+      // Finished weeks carry no current lineup: a row is a starter if it held a starting slot on any day,
+      // so a what-if toggle swaps it relative to how the week was actually played.
+      const official = week.status === 'final'
+        ? (m.lineups[teamId] ?? []).map((r) => ({ ...r, starter: Object.values(r.dailyStarter).some(Boolean) }))
+        : m.lineups[teamId] ?? [];
+      const rows = [...official, ...pickups];
       const sims = rows.map((r) => {
         const base = src === 'last15' ? core.players.get(r.playerId)?.fpgLast15 ?? r.fpg : r.fpg;
         return toSimPlayer(r, ov[r.playerId], base);
@@ -117,7 +122,7 @@ function useWinProb(m: Matchup | undefined, calc: TeamCalc[], official: boolean)
   return wp;
 }
 
-function Band({ core, calc, wp, week }: { core: Core; calc: TeamCalc[]; wp: { home: number; away: number } | null; week: Week }) {
+function Band({ core, calc, wp, week, whatIf }: { core: Core; calc: TeamCalc[]; wp: { home: number; away: number } | null; week: Week; whatIf: boolean }) {
   const [h, a] = calc;
   const th = core.teams.get(h.teamId)!;
   const ta = core.teams.get(a.teamId)!;
@@ -141,7 +146,7 @@ function Band({ core, calc, wp, week }: { core: Core; calc: TeamCalc[]; wp: { ho
       </div>
       <div class="band-mid">
         {final ? (
-          <div class={`band-lead lead-${leadSide}`}>{lead === 0 ? 'Tied' : `${leaderName} won by ${fmt0(Math.abs(lead))}`}</div>
+          <div class={`band-lead lead-${leadSide}`}>{lead === 0 ? 'Tied' : `${leaderName} ${whatIf ? 'would have won' : 'won'} by ${fmt0(Math.abs(lead))}`}</div>
         ) : (
           <>
             <div class={`band-lead-label lead-${leadSide}`}>Projected {lead === 0 ? 'tie' : 'lead'}</div>
@@ -173,6 +178,30 @@ function Band({ core, calc, wp, week }: { core: Core; calc: TeamCalc[]; wp: { ho
   );
 }
 
+export type SortKey = 'actual' | 'proj';
+export type RowSort = { key: SortKey; dir: 'desc' | 'asc' } | null;
+/** Click cycle on a column: best first → worst first → ESPN's order. */
+export const nextSort = (cur: RowSort, key: SortKey): RowSort =>
+  cur?.key !== key ? { key, dir: 'desc' } : cur.dir === 'desc' ? { key, dir: 'asc' } : null;
+
+function SortHeader({ label, k, sort, onSort, title }: { label: string; k: SortKey; sort: RowSort; onSort: (s: RowSort) => void; title: string }) {
+  const on = sort?.key === k;
+  const next = nextSort(sort, k);
+  return (
+    <th scope="col" class={`num sortable ${on ? 'is-sorted' : ''}`} aria-sort={on ? (sort!.dir === 'desc' ? 'descending' : 'ascending') : 'none'}>
+      <button
+        type="button"
+        class="sort-btn"
+        title={`${title}. Click to sort ${next ? (next.dir === 'desc' ? 'best to worst' : 'worst to best') : 'back to ESPN order'}.`}
+        onClick={() => onSort(next)}
+      >
+        {label}
+        <span class="sort-ind" aria-hidden="true">{on ? (sort!.dir === 'desc' ? '▼' : '▲') : '↕'}</span>
+      </button>
+    </th>
+  );
+}
+
 function BoxScore(props: {
   core: Core;
   week: Week;
@@ -180,9 +209,11 @@ function BoxScore(props: {
   side: 'home' | 'away';
   ov: MatchupOverrides;
   editable: boolean;
+  sort: RowSort;
+  onSort: (s: RowSort) => void;
   onChange: (ov: MatchupOverrides) => void;
 }) {
-  const { core, week, calc, side, ov, editable, onChange } = props;
+  const { core, week, calc, side, ov, editable, sort, onSort, onChange } = props;
   const team = core.teams.get(calc.teamId)!;
   const finalSet = new Set(week.finalDates);
   const headId = `box-${calc.teamId}`;
@@ -229,6 +260,16 @@ function BoxScore(props: {
   });
   const benchTotal = round1(dayTotals.reduce((a, t) => a + t.bench, 0));
 
+  // Per row: points and projection as listed; bench rows show what they would have added if started.
+  const vals = calc.rows.map((r, i) => {
+    const s = calc.sims[i];
+    if (s.starter) return { actual: officialActual(r, i), proj: s.actual + expectedRemaining(s), bench: false };
+    return { actual: weekPoints(r), proj: weekPoints(r) + expectedRemaining({ ...s, starter: true }), bench: true };
+  });
+  const benchProj = round1(vals.reduce((a, v) => a + (v.bench ? v.proj : 0), 0));
+  const order = calc.rows.map((_, i) => i);
+  if (sort) order.sort((a, b) => (sort.dir === 'desc' ? 1 : -1) * (vals[b][sort.key] - vals[a][sort.key]) || a - b);
+
   return (
     <section class={`card box box-${side}`} aria-labelledby={headId}>
       <h2 id={headId} class="box-title">
@@ -254,12 +295,13 @@ function BoxScore(props: {
                   </th>
                 );
               })}
-              <th scope="col" class="num">Actual</th>
-              <th scope="col" class="num">Proj</th>
+              <SortHeader label="Actual" k="actual" sort={sort} onSort={onSort} title="Points scored this week" />
+              <SortHeader label="Proj" k="proj" sort={sort} onSort={onSort} title="Projected points for the week" />
             </tr>
           </thead>
           <tbody>
-            {calc.rows.map((r, i) => {
+            {order.map((i) => {
+              const r = calc.rows[i];
               const s = calc.sims[i];
               const p = core.players.get(r.playerId);
               const o = ov[r.playerId] ?? {};
@@ -267,14 +309,12 @@ function BoxScore(props: {
               const used = week.dates.filter((d) => (r.dailyStatus[d] === 'played' || r.dailyStatus[d] === 'dnp' || r.dailyStatus[d] === 'live') && !r.remaining.some((g) => g.date === d)).length;
               const gShown = o.gamesLeft != null ? used + o.gamesLeft : r.gamesThisPeriod;
               const left = s.remaining.filter((g) => g.fixed != null || g.p > 0).length;
-              const rowProj = s.actual + expectedRemaining(s);
-              // Past weeks have no "current" lineup: a row started if it held a starting slot on any day.
-              const started = week.status === 'final' ? Object.values(r.dailyStarter).some(Boolean) : s.starter;
+              const started = s.starter;
               const offRoster = Object.values(r.dailyStatus).every((x) => x === 'not_rostered' || x === 'no_game') && !r.starter && r.remaining.length === 0 && r.actual === 0;
               return (
                 <tr class={`${started ? 'is-starter' : 'is-bench'} ${offRoster ? 'is-off' : ''}`}>
                   <td class="col-start">
-                    {editable ? (
+                    {r.slot !== 'FA' || editable ? (
                       <span class={`inp-wrap ${o.starter !== undefined ? 'edited' : ''}`}>
                         <input
                           type="checkbox"
@@ -386,14 +426,18 @@ function BoxScore(props: {
                   })}
                   <td class="num">
                     {started ? (
-                      <span class="strong">{fmt0(officialActual(r, i))}</span>
+                      <span class="strong">{fmt0(vals[i].actual)}</span>
                     ) : (
-                      <span class="muted" title="On bench: not counted">{fmt0(weekPoints(r))}</span>
+                      <span class="muted" title="On bench: not counted">{fmt0(vals[i].actual)}</span>
                     )}
                   </td>
                   <td class="num proj-cell">
-                    {started ? <span class="strong">{fmt1(rowProj)}</span> : <span class="muted">–</span>}
-                    <span class="n-left">{left} left</span>
+                    {started ? (
+                      <span class="strong">{fmt1(vals[i].proj)}</span>
+                    ) : (
+                      <span class="muted" title="On bench: what they would score if started, not counted">{fmt1(vals[i].proj)}</span>
+                    )}
+                    <span class="n-left">{week.status === 'final' ? '' : `${left} left`}</span>
                   </td>
                 </tr>
               );
@@ -422,7 +466,7 @@ function BoxScore(props: {
                 <td class="num">{finalSet.has(week.dates[i]) && t.bench ? fmt0(t.bench) : ''}</td>
               ))}
               <td class="num">{fmt0(benchTotal)}</td>
-              <td />
+              <td class="num">{week.status === 'final' ? '' : fmt1(benchProj)}</td>
             </tr>
           </tfoot>
         </table>
@@ -554,7 +598,14 @@ export function MatchupView({ core, period, matchupId }: { core: Core; period: n
 
   const m = week?.matchups.find((x) => x.matchupId === matchupId);
   const editable = !!week && week.status !== 'final';
-  const effectiveOv = editable ? ov : {};
+  const [sort, setSort] = useState<RowSort>(null);
+  // Finished weeks: starter swaps only (every day is final, so FP/G, game and pickup edits do nothing).
+  const effectiveOv = useMemo(() => {
+    if (editable) return ov;
+    const out: MatchupOverrides = {};
+    for (const [pid, o] of Object.entries(ov)) if (o.starter !== undefined && o.addTo == null) out[pid] = { starter: o.starter };
+    return out;
+  }, [ov, editable]);
   const calc = useMatchupCalc(core, week, m, effectiveOv, editable ? src : 'season');
   const hasEdits = Object.keys(effectiveOv).length > 0;
   const wp = useWinProb(m, calc, !hasEdits && src === 'season');
@@ -574,7 +625,7 @@ export function MatchupView({ core, period, matchupId }: { core: Core; period: n
         <a href={`#/week/${period}`}>← Week {period} scoreboard</a>
         <span class="muted">{shortRange(week.dates)}{week.status === 'final' ? ' · Final' : ''}</span>
       </nav>
-      <Band core={core} calc={calc} wp={wp} week={week} />
+      <Band core={core} calc={calc} wp={wp} week={week} whatIf={hasEdits} />
       {editable && (
         <div class="tools">
           <div class="seg" role="group" aria-label="FP/G source">
@@ -584,6 +635,11 @@ export function MatchupView({ core, period, matchupId }: { core: Core; period: n
           <p class="muted small hint">Toggle starters, or edit FP/G, games and future days to play out what-ifs. Edits stay in this browser.</p>
         </div>
       )}
+      {!editable && (
+        <div class="tools">
+          <p class="muted small hint">Toggle starters to see how the week would have ended with a different lineup. Edits stay in this browser.</p>
+        </div>
+      )}
       {hasEdits && (
         <div class="whatif-bar" role="status">
           <span><span class="dot" aria-hidden="true" /> Showing your what-if edits</span>
@@ -591,7 +647,7 @@ export function MatchupView({ core, period, matchupId }: { core: Core; period: n
         </div>
       )}
       {calc.map((c, i) => (
-        <BoxScore core={core} week={week} calc={c} side={i === 0 ? 'home' : 'away'} ov={effectiveOv} editable={editable} onChange={update} />
+        <BoxScore core={core} week={week} calc={c} side={i === 0 ? 'home' : 'away'} ov={effectiveOv} editable={editable} sort={sort} onSort={setSort} onChange={update} />
       ))}
     </article>
   );

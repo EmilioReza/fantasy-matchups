@@ -15,3 +15,17 @@ describe('win percentages', () => {
     expect(pctPair(-0.1)).toEqual({ home: '0%', away: '100%' });
   });
 });
+
+import { nextSort } from '../src/views/Matchup.tsx';
+describe('nextSort', () => {
+  it('cycles best first, worst first, then ESPN order', () => {
+    const a = nextSort(null, 'actual');
+    expect(a).toEqual({ key: 'actual', dir: 'desc' });
+    const b = nextSort(a, 'actual');
+    expect(b).toEqual({ key: 'actual', dir: 'asc' });
+    expect(nextSort(b, 'actual')).toBe(null);
+  });
+  it('switching column starts at best first', () => {
+    expect(nextSort({ key: 'actual', dir: 'asc' }, 'proj')).toEqual({ key: 'proj', dir: 'desc' });
+  });
+});

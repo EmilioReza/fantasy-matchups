@@ -251,3 +251,11 @@ td.day-cell.live::after { content: ""; position: absolute; top: 4px; right: 4px;
   .my-btn { width: 36px; padding: 0; justify-content: center; }
   .asof { max-width: 110px; }
 }
+
+/* Sortable Actual / Proj columns */
+.box-table th.sortable { padding: 0; }
+.sort-btn { display: inline-flex; align-items: center; justify-content: flex-end; gap: 3px; width: 100%; padding: 6px 8px; border: 0; background: none; color: inherit; font: inherit; text-transform: inherit; letter-spacing: inherit; cursor: pointer; white-space: nowrap; }
+.sort-btn:hover { color: var(--fg); }
+.sort-ind { font-size: 9px; opacity: .45; }
+th.is-sorted { color: var(--fg); }
+th.is-sorted .sort-ind { opacity: 1; }
