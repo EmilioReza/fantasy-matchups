@@ -91,28 +91,55 @@ function RefreshButton({ core, onDone }: { core: Core; onDone: () => void }) {
   );
 }
 
-/** Jumps to this week's matchup for the viewer's team (Emilio by default; change it on the scoreboard). */
-function MyMatchupButton({ core }: { core: Core }) {
+/** The viewer's matchup in a given week (null if they have none that week). */
+async function myMatchupId(period: number, myTeam: number): Promise<number | null> {
+  const w = await loadWeek(period);
+  return w.matchups.find((m) => m.home.teamId === myTeam || m.away.teamId === myTeam)?.matchupId ?? null;
+}
+
+const routePeriod = (r: Route): number | null => (r.name === 'matchup' || (r.name === 'scoreboard' && r.period) ? r.period ?? null : null);
+
+/**
+ * "My matchup" button plus a week picker. Both open the viewer's matchup (Emilio by default; change it
+ * with "I am" on the scoreboard), or that week's scoreboard when no one is picked.
+ */
+function MyMatchupNav({ core, route }: { core: Core; route: Route }) {
   const [myTeam] = useMyTeam(core);
-  const period = core.meta.currentMatchupPeriod;
+  const current = core.meta.currentMatchupPeriod;
+  const period = routePeriod(route) ?? current;
   const [mid, setMid] = useState<number | null>(null);
   useEffect(() => {
     setMid(null);
     if (!myTeam) return;
     let live = true;
-    loadWeek(period).then(
-      (w) => live && setMid(w.matchups.find((m) => m.home.teamId === myTeam || m.away.teamId === myTeam)?.matchupId ?? null),
-      () => {},
-    );
+    myMatchupId(current, myTeam).then((id) => live && setMid(id), () => {});
     return () => { live = false; };
-  }, [myTeam, period, core]);
-  if (!myTeam || mid == null) return null;
-  const who = core.teams.get(myTeam)?.owner;
+  }, [myTeam, current, core]);
+  const go = async (p: number) => {
+    const id = myTeam ? await myMatchupId(p, myTeam).catch(() => null) : null;
+    location.hash = id != null ? `#/week/${p}/matchup/${id}` : `#/week/${p}`;
+  };
+  const who = myTeam ? core.teams.get(myTeam)?.owner : null;
   return (
-    <a class="btn my-btn" href={`#/week/${period}/matchup/${mid}`} title={`${who ? `${who}'s` : 'My'} week ${period} matchup`}>
-      <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="currentColor" /><path d="M4 21a8 8 0 0 1 16 0Z" fill="currentColor" /></svg>
-      <span>My matchup</span>
-    </a>
+    <div class="my-nav">
+      {myTeam && mid != null && (
+        <a class="btn my-btn" href={`#/week/${current}/matchup/${mid}`} title={`${who ? `${who}'s` : 'My'} week ${current} matchup`}>
+          <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="currentColor" /><path d="M4 21a8 8 0 0 1 16 0Z" fill="currentColor" /></svg>
+          <span>My matchup</span>
+        </a>
+      )}
+      <select
+        class="week-pick"
+        value={period}
+        aria-label={who ? `Go to ${who}'s matchup in week` : 'Go to week'}
+        title={who ? `Open ${who}'s matchup for a week` : 'Open a week'}
+        onChange={(e) => go(Number((e.target as HTMLSelectElement).value))}
+      >
+        {core.meta.matchupPeriods.map((p) => (
+          <option value={p}>Week {p}{p === current ? ' (now)' : ''}</option>
+        ))}
+      </select>
+    </div>
   );
 }
 
@@ -125,7 +152,7 @@ function RefreshError({ msg, onClose }: { msg: string; onClose: () => void }) {
   );
 }
 
-function Header({ core, onRefreshed }: { core: Core | null; onRefreshed: () => void }) {
+function Header({ core, route, onRefreshed }: { core: Core | null; route: Route; onRefreshed: () => void }) {
   const generated = core?.meta.generatedAt;
   const ageH = generated ? (Date.now() - Date.parse(generated)) / 3_600_000 : 0;
   return (
@@ -146,7 +173,7 @@ function Header({ core, onRefreshed }: { core: Core | null; onRefreshed: () => v
                 <time dateTime={generated}>{asOf(generated)}</time>
               </span>
             )}
-            {core && <MyMatchupButton core={core} />}
+            {core && <MyMatchupNav core={core} route={route} />}
             {core && <RefreshButton core={core} onDone={onRefreshed} />}
             <ThemeToggle />
           </div>
@@ -183,7 +210,7 @@ function App() {
   return (
     <>
       <a class="skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>Skip to content</a>
-      <Header core={core} onRefreshed={reload} />
+      <Header core={core} route={route} onRefreshed={reload} />
       <main id="main" tabIndex={-1} class="wrap">{body}</main>
       <footer class="wrap site-footer">
         Points from ESPN. Projections: points so far + Σ play probability × FP/G for games left. Win probability from

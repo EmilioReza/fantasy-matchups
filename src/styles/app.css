@@ -259,3 +259,14 @@ td.day-cell.live::after { content: ""; position: absolute; top: 4px; right: 4px;
 .sort-ind { font-size: 9px; opacity: .45; }
 th.is-sorted { color: var(--fg); }
 th.is-sorted .sort-ind { opacity: 1; }
+
+/* Header week picker */
+.my-nav { display: flex; align-items: center; gap: 6px; }
+.week-pick { min-height: 36px; padding: 6px 8px; font-size: 13.5px; font-weight: 500; cursor: pointer; }
+@media (max-width: 560px) {
+  /* Phones: brand on its own line, controls underneath. */
+  .header-row { flex-wrap: wrap; row-gap: 8px; }
+  .header-right { flex-basis: 100%; gap: 6px; }
+  .header-right .asof { margin-right: auto; max-width: none; text-align: left; }
+  .week-pick { padding: 6px 4px; font-size: 13px; }
+}
