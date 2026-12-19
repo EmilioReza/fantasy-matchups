@@ -270,3 +270,21 @@ th.is-sorted .sort-ind { opacity: 1; }
   .header-right .asof { margin-right: auto; max-width: none; text-align: left; }
   .week-pick { padding: 6px 4px; font-size: 13px; }
 }
+
+/* Standings */
+.st-link { margin-left: auto; white-space: nowrap; }
+.st-link[aria-current] { border-color: var(--home); color: var(--home); }
+.week-pick { max-width: 200px; }
+.st-rank { width: 36px; color: var(--muted); }
+a.st-team { color: var(--fg); text-decoration: none; }
+a.st-team:hover .pl-name { text-decoration: underline; }
+.st-table tr.is-mine td, .st-table tr.is-mine th { background: color-mix(in srgb, var(--home) 9%, var(--surface)); }
+.st-table tr.is-cut td, .st-table tr.is-cut th { border-bottom: 2px dashed var(--muted); }
+.st-note { margin: 0; padding: 10px 14px 12px; }
+@media (max-width: 560px) {
+  .week-pick { max-width: 128px; }
+  .st-table th, .st-table td { padding-left: 6px; padding-right: 6px; }
+  .st-table .col-player { min-width: 130px; max-width: 160px; }
+  .st-table .pl-name, .st-table .pl-meta { overflow: hidden; text-overflow: ellipsis; }
+  .st-rank { width: 24px; }
+}

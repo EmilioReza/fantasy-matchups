@@ -15,6 +15,8 @@ export interface Meta {
   currentMatchupPeriod: number;
   matchupPeriods: number[]; // periods with a weeks/{p}.json file
   dates: string[]; // dates of the current matchup period
+  regularSeasonWeeks?: number; // last matchup period before the playoffs
+  playoffTeams?: number;
   todayET: string; // NBA "today" at build time
   generatedAt: string;
   lastRunChicagoDate: string | null;

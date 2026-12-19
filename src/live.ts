@@ -58,6 +58,8 @@ export async function liveRefresh(core: Core, onProgress: (done: number, total: 
     currentMatchupPeriod: built.settings.currentMatchupPeriod,
     matchupPeriods: periods,
     dates: current?.dates ?? core.meta.dates,
+    regularSeasonWeeks: built.settings.regularSeasonWeeks ?? core.meta.regularSeasonWeeks,
+    playoffTeams: built.settings.playoffTeams ?? core.meta.playoffTeams,
     todayET,
     generatedAt: now,
     liveAt: now,

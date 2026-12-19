@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Core } from '../data.ts';
 import { loadWeek } from '../data.ts';
-import { fmt0, fmt1, pctPair, shortRange } from '../format.ts';
+import { fmt0, fmt1, pctPair, shortRange, weekLabel } from '../format.ts';
 import { useMyTeam } from '../myTeam.ts';
 import type { Matchup, Side, Week } from '../lib/types.ts';
 import { TeamLogo, WinBar, WinPct, record } from './common.tsx';
@@ -86,8 +86,7 @@ export function Scoreboard({ core, period }: { core: Core; period: number }) {
             <select value={period} onChange={(e) => (location.hash = `#/week/${(e.target as HTMLSelectElement).value}`)}>
               {periods.map((p) => (
                 <option value={p}>
-                  Week {p}
-                  {p === core.meta.currentMatchupPeriod ? ' (current)' : p > core.meta.currentMatchupPeriod ? ' (upcoming)' : ''}
+                  {weekLabel(p, core.meta.currentMatchupPeriod, core.schedule.periods.find((x) => x.matchupPeriod === p)?.dates)}
                 </option>
               ))}
             </select>
@@ -110,6 +109,9 @@ export function Scoreboard({ core, period }: { core: Core; period: number }) {
           <MatchupCard core={core} week={week!} m={m} mine={m.home.teamId === myTeam || m.away.teamId === myTeam} />
         ))}
       </div>
+      <p class="muted small">
+        <a href="#/standings">Standings, current and projected →</a>
+      </p>
       <p class="muted small">
         <a href="#/record">Model track record: how often the favourite actually wins →</a>
       </p>

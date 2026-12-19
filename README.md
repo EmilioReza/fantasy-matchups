@@ -25,6 +25,13 @@ npm run fetch && npm run build-data && npm run validate-data
 
 `npm run probe` re-captures raw ESPN responses into `fixtures/` for parser work.
 
+## Standings
+
+`#/standings` shows today's order (record, then head-to-head among tied teams, then points for, which
+matches ESPN's seeding) and a projected final table. The projection plays out every unsettled
+regular-season matchup 10,000 times in the browser at the win chance in `weeks/*.json`
+(`src/lib/standings.ts`). Playoff spots and season length come from ESPN's settings via `meta.json`.
+
 ## How it updates
 
 `.github/workflows/nightly.yml` is scheduled at eight UTC times between about 1 and 7 AM Chicago,

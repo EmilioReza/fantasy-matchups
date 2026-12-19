@@ -23,6 +23,19 @@ export function shortRange(dates: string[]): string {
   return `${f(dates[0])} – ${f(dates[dates.length - 1])}`;
 }
 
+/** Week picker text: "Week 10 (Dec 21 – Dec 27)", or "Week 9 (current)". */
+export function weekLabel(period: number, current: number, dates: string[] | undefined): string {
+  const note = period === current ? 'current' : dates?.length ? shortRange(dates) : '';
+  return `Week ${period}${note ? ` (${note})` : ''}`;
+}
+
+/** A chance as a whole percent, without rounding a live one to 0% or 100%. */
+export function pctOdds(x: number): string {
+  if (x > 0 && x < 0.01) return '<1%';
+  if (x < 1 && x > 0.99) return '>99%';
+  return pct(x);
+}
+
 /** "Nov 17, 1:04 AM CT" */
 export function asOf(iso: string): string {
   const d = new Date(iso);

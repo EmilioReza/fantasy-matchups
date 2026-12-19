@@ -29,6 +29,8 @@ export interface LeagueSettings {
   currentMatchupPeriod: number;
   latestScoringPeriod: number;
   finalScoringPeriod: number;
+  regularSeasonWeeks?: number;
+  playoffTeams?: number;
 }
 
 export function parseSettings(league: Json): LeagueSettings {
@@ -53,6 +55,8 @@ export function parseSettings(league: Json): LeagueSettings {
     currentMatchupPeriod: league.status.currentMatchupPeriod,
     latestScoringPeriod: league.status.latestScoringPeriod,
     finalScoringPeriod: league.status.finalScoringPeriod,
+    regularSeasonWeeks: s.scheduleSettings.matchupPeriodCount,
+    playoffTeams: s.scheduleSettings.playoffTeamCount,
   };
 }
 

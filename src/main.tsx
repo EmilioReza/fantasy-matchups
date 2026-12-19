@@ -5,24 +5,27 @@ import './styles/app.css';
 import { loadCore, loadWeek, type Core } from './data.ts';
 import { useMyTeam } from './myTeam.ts';
 import { liveRefresh } from './live.ts';
-import { asOf } from './format.ts';
+import { asOf, weekLabel } from './format.ts';
 import { MODEL } from './lib/model.ts';
 import { readKey, writeKey } from './lib/overrides.ts';
 import { Scoreboard } from './views/Scoreboard.tsx';
 import { MatchupView } from './views/Matchup.tsx';
 import { TeamView } from './views/Team.tsx';
 import { RecordView } from './views/Record.tsx';
+import { StandingsView } from './views/Standings.tsx';
 
 type Route =
   | { name: 'scoreboard'; period?: number }
   | { name: 'matchup'; period: number; matchupId: number }
   | { name: 'team'; teamId: number }
-  | { name: 'record' };
+  | { name: 'record' }
+  | { name: 'standings' };
 
 function parseHash(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean);
   if (parts[0] === 'week' && parts[2] === 'matchup') return { name: 'matchup', period: +parts[1], matchupId: +parts[3] };
   if (parts[0] === 'week') return { name: 'scoreboard', period: +parts[1] };
+  if (parts[0] === 'standings') return { name: 'standings' };
   if (parts[0] === 'record') return { name: 'record' };
   if (parts[0] === 'team') return { name: 'team', teamId: +parts[1] };
   return { name: 'scoreboard' };
@@ -136,7 +139,7 @@ function MyMatchupNav({ core, route }: { core: Core; route: Route }) {
         onChange={(e) => go(Number((e.target as HTMLSelectElement).value))}
       >
         {core.meta.matchupPeriods.map((p) => (
-          <option value={p}>Week {p}{p === current ? ' (now)' : ''}</option>
+          <option value={p}>{weekLabel(p, current, core.schedule.periods.find((x) => x.matchupPeriod === p)?.dates)}</option>
         ))}
       </select>
     </div>
@@ -166,6 +169,7 @@ function Header({ core, route, onRefreshed }: { core: Core | null; route: Route;
               {core && <span class="brand-sub">{core.meta.leagueName}</span>}
             </span>
           </a>
+          {core && <a class="btn st-link" href="#/standings" aria-current={route.name === 'standings' ? 'page' : undefined}>Standings</a>}
           <div class="header-right">
             {generated && (
               <span class="asof">
@@ -204,6 +208,7 @@ function App() {
   else if (!core) body = <p class="loading">Loading league…</p>;
   else if (route.name === 'matchup') body = <MatchupView core={core} period={route.period} matchupId={route.matchupId} />;
   else if (route.name === 'team') body = <TeamView core={core} teamId={route.teamId} />;
+  else if (route.name === 'standings') body = <StandingsView core={core} />;
   else if (route.name === 'record') body = <RecordView core={core} />;
   else body = <Scoreboard core={core} period={route.period ?? core.meta.currentMatchupPeriod} />;
 

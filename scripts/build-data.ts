@@ -76,6 +76,8 @@ const meta: Meta = {
   generatedAt: new Date().toISOString(),
   lastRunChicagoDate: kind === 'run1' ? chicagoDate : prev?.lastRunChicagoDate ?? null,
   lastSettleChicagoDate: kind === 'run5' ? chicagoDate : prev?.lastSettleChicagoDate ?? null,
+  regularSeasonWeeks: settings.regularSeasonWeeks,
+  playoffTeams: settings.playoffTeams,
 };
 writeJson(join(DATA_DIR, 'meta.json'), meta);
 console.log(`wrote data for "${meta.leagueName}" period ${meta.currentMatchupPeriod} (${spToDate(built.pro.day1, 1)} season start)`);
