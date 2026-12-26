@@ -25,6 +25,11 @@ npm run fetch && npm run build-data && npm run validate-data
 
 `npm run probe` re-captures raw ESPN responses into `fixtures/` for parser work.
 
+## Automatic refresh
+
+Opening the site, or coming back to its tab, checks the NBA scoreboard. If games have been played since
+the data was made, it runs the same refresh as the button, so averages and points include them.
+
 ## Standings
 
 `#/standings` shows today's order (record, then head-to-head among tied teams, then points for, which
@@ -96,6 +101,6 @@ Actions tab.
 
 ## Tuning
 
-`config/model.json` holds play probabilities by injury status, the prior weight for blending FP/G
-with last season, the SD fallback (0.47 × FP/G), the week-long form swing, simulation trial counts
+`config/model.json` holds play probabilities by injury status, how long day-to-day players take to
+return to full projection, the prior weight for blending FP/G with last season and when it fades out, the SD fallback (0.47 × FP/G), the week-long form swing, simulation trial counts
 and the stale threshold. Why those values: [docs/model-backtest.md](docs/model-backtest.md).

@@ -80,7 +80,7 @@ function useMatchupCalc(core: Core, week: Week | null, m: Matchup | undefined, o
         .filter(([, o]) => o.addTo === teamId)
         .map(([pid]) => core.players.get(Number(pid)))
         .filter((p) => p != null)
-        .map((p) => pickupRow(p, week, core.schedule.proTeams[p.proTeam]?.games ?? []));
+        .map((p) => pickupRow(p, week, core.schedule.proTeams[p.proTeam]?.games ?? [], core.meta.todayET));
       // Finished weeks carry no current lineup: a row is a starter if it held a starting slot on any day,
       // so a what-if toggle swaps it relative to how the week was actually played.
       const official = week.status === 'final'
@@ -310,6 +310,11 @@ function BoxScore(props: {
               const gShown = o.gamesLeft != null ? used + o.gamesLeft : r.gamesThisPeriod;
               const left = s.remaining.filter((g) => g.fixed != null || g.p > 0).length;
               const started = s.starter;
+              // Too few games for this season's average alone: show ESPN's number under the blended one.
+              const blendedFrom =
+                p?.fpgSeason != null && p.gamesPlayed < MODEL.priorFadeEnd && o.fpg === undefined && s.fpg === r.fpg && Math.abs(r.fpg - p.fpgSeason) >= 0.1
+                  ? p.fpgSeason
+                  : null;
               const offRoster = Object.values(r.dailyStatus).every((x) => x === 'not_rostered' || x === 'no_game') && !r.starter && r.remaining.length === 0 && r.actual === 0;
               return (
                 <tr class={`${started ? 'is-starter' : 'is-bench'} ${offRoster ? 'is-off' : ''}`}>
@@ -350,12 +355,17 @@ function BoxScore(props: {
                   </th>
                   <td class="num">
                     {editable ? (
+                      <>
                       <NumInput
                         value={o.fpg ?? round1(s.fpg)}
                         edited={o.fpg !== undefined}
                         label={`${name} fantasy points per game`}
                         onCommit={(v) => onChange(setField(ov, r.playerId, 'fpg', v))}
                       />
+                      {blendedFrom != null && (
+                        <span class="n-left" title={`Only ${p!.gamesPlayed} games this season, so this is blended with last season (or ESPN's projection). ESPN's average is ${fmt1(blendedFrom)}.`}>ESPN {fmt1(blendedFrom)}</span>
+                      )}
+                      </>
                     ) : (
                       fmt1(r.fpg)
                     )}
@@ -488,7 +498,7 @@ function PickupPicker({ core, week, teamId, ov, onChange }: { core: Core; week: 
   const rows = useMemo(
     () =>
       core.freeAgents.map((p) => {
-        const row = pickupRow(p, week, core.schedule.proTeams[p.proTeam]?.games ?? []);
+        const row = pickupRow(p, week, core.schedule.proTeams[p.proTeam]?.games ?? [], core.meta.todayET);
         return { p, fpg: row.fpg, left: row.remaining.length, proj: row.fpg * row.remaining.reduce((a, g) => a + g.p, 0) };
       }),
     [core, week],
@@ -629,7 +639,7 @@ export function MatchupView({ core, period, matchupId }: { core: Core; period: n
       {editable && (
         <div class="tools">
           <div class="seg" role="group" aria-label="FP/G source">
-            <button type="button" aria-pressed={src === 'season'} title="This season's average blended with last season's" onClick={() => { setSrc('season'); writeKey(FPG_KEY, null); }}>Season FP/G</button>
+            <button type="button" aria-pressed={src === 'season'} title="This season's average. Players with under 20 games are blended with last season." onClick={() => { setSrc('season'); writeKey(FPG_KEY, null); }}>Season average</button>
             <button type="button" aria-pressed={src === 'last15'} onClick={() => { setSrc('last15'); writeKey(FPG_KEY, 'last15'); }}>Last 15 days</button>
           </div>
           <p class="muted small hint">Toggle starters, or edit FP/G, games and future days to play out what-ifs. Edits stay in this browser.</p>

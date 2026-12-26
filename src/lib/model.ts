@@ -21,18 +21,26 @@ export function round1(x: number): number {
 
 // ---------- Inputs ----------
 
-/** Per-game play probability from ESPN injury status. Dates are YYYY-MM-DD strings. */
+/**
+ * Per-game play probability from ESPN injury status. Dates are YYYY-MM-DD strings; `today` is the day
+ * the status is from. Day-to-day players climb in a straight line back to a healthy player's chance
+ * over `dayToDayRecoveryDays`.
+ */
 export function playProbability(
   injuryStatus: string | null | undefined,
   returnDate: string | null,
   gameDate: string,
+  today: string,
   cfg: ModelConfig = MODEL,
 ): number {
   const pp = cfg.playProbability;
   switch (injuryStatus) {
     case 'DAY_TO_DAY':
-    case 'QUESTIONABLE':
-      return pp.dayToDay;
+    case 'QUESTIONABLE': {
+      const days = Math.max(0, (Date.parse(gameDate) - Date.parse(today)) / 86_400_000);
+      const healed = Math.min(1, days / cfg.dayToDayRecoveryDays);
+      return Math.round((pp.dayToDay + (pp.active - pp.dayToDay) * healed) * 1000) / 1000;
+    }
     case 'OUT':
     case 'INJURY_RESERVE':
     case 'SUSPENSION':
@@ -45,8 +53,9 @@ export function playProbability(
 
 /**
  * FP/G used by the model: this season's average blended with a prior (the player's recent games from
- * last season, else ESPN's projection), weighted as if the prior were `priorWeightGames` games.
- * Backtest on weeks 2–4: predicted weekly scoring better than the raw season average (RMSE 10.6 → 10.0).
+ * last season, else ESPN's projection), weighted as if the prior were `priorWeightGames` games. The
+ * prior fades out between `priorFadeStart` and `priorFadeEnd` games; after that it is this season only.
+ * See docs/model-backtest.md.
  */
 export function chooseFpg(
   season: number | null,
@@ -56,7 +65,8 @@ export function chooseFpg(
 ): number {
   if (season == null || gamesPlayed === 0) return round1(prior ?? season ?? 0);
   if (prior == null) return round1(season);
-  const k = cfg.priorWeightGames;
+  const fade = (cfg.priorFadeEnd - gamesPlayed) / (cfg.priorFadeEnd - cfg.priorFadeStart);
+  const k = cfg.priorWeightGames * Math.max(0, Math.min(1, fade));
   return round1((gamesPlayed * season + k * prior) / (gamesPlayed + k));
 }
 

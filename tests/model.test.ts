@@ -9,15 +9,21 @@ const player = (fpg: number, n: number, opts: Partial<SimPlayer> = {}): SimPlaye
 
 describe('inputs', () => {
   it('play probability by status', () => {
-    expect(playProbability('ACTIVE', null, '2026-11-18')).toBe(0.95);
-    expect(playProbability('DAY_TO_DAY', '2026-11-18', '2026-11-18')).toBe(0.7);
-    expect(playProbability('OUT', '2026-11-20', '2026-11-19')).toBe(0);
-    expect(playProbability('OUT', '2026-11-20', '2026-11-20')).toBe(0.95);
-    expect(playProbability('OUT', null, '2026-11-20')).toBe(0);
+    expect(playProbability('ACTIVE', null, '2026-11-18', '2026-11-18')).toBe(0.95);
+    const dtd = (d: string) => playProbability('DAY_TO_DAY', '2026-11-18', d, '2026-11-18');
+    expect(dtd('2026-11-18')).toBe(0.6);
+    expect(dtd('2026-11-25')).toBe(0.775);
+    expect(dtd('2026-12-02')).toBe(0.95);
+    expect(dtd('2027-02-01')).toBe(0.95);
+    expect(playProbability('OUT', '2026-11-20', '2026-11-19', '2026-11-18')).toBe(0);
+    expect(playProbability('OUT', '2026-11-20', '2026-11-20', '2026-11-18')).toBe(0.95);
+    expect(playProbability('OUT', null, '2026-11-20', '2026-11-18')).toBe(0);
   });
   it('blends the season average with the prior, weighted like 8 games', () => {
     expect(chooseFpg(40, 30, 8)).toBe(35);
-    expect(chooseFpg(40, 30, 24)).toBe(37.5);
+    expect(chooseFpg(40, 30, 15)).toBe(37.9);
+    expect(chooseFpg(40, 30, 20)).toBe(40);
+    expect(chooseFpg(40, 30, 24)).toBe(40);
     expect(chooseFpg(null, 30, 0)).toBe(30);
     expect(chooseFpg(40, null, 3)).toBe(40);
   });

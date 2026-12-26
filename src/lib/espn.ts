@@ -220,16 +220,25 @@ function findStat(stats: Json[], season: number, split: number, source: number):
   );
 }
 
-export function parsePlayers(kona: Json, season: number, abbrevByProId: Record<number, string>): Player[] {
+/** `inProgress`: is this player's game that day still being played? ESPN counts it at once; we wait for the final. */
+export function parsePlayers(
+  kona: Json,
+  season: number,
+  abbrevByProId: Record<number, string>,
+  inProgress: (proTeamId: number, scoringPeriod: number) => boolean = () => false,
+): Player[] {
   return kona.players.map((pe: Json) => {
     const p = pe.player;
     const stats: Json[] = p.stats ?? [];
     const seasonStat = findStat(stats, season, 0, 0);
     const last15 = findStat(stats, season, 2, 0);
     const proj = findStat(stats, season, 0, 1);
-    const gp = seasonStat?.stats?.['42'] ?? 0;
-    const logs = stats.filter((s) => s.statSplitTypeId === 5 && s.statSourceId === 0 && (s.stats?.['42'] ?? 0) >= 1);
+    const allLogs = stats.filter((s) => s.statSplitTypeId === 5 && s.statSourceId === 0 && (s.stats?.['42'] ?? 0) >= 1);
+    const logs = allLogs.filter((s) => s.seasonId !== season || !inProgress(p.proTeamId, s.scoringPeriodId));
     const games = logs.filter((s) => s.seasonId === season).map((s) => s.appliedTotal as number);
+    const midGame = logs.length < allLogs.length;
+    const gp = midGame ? games.length : seasonStat?.stats?.['42'] ?? 0;
+    const seasonAvg = midGame ? (games.length ? games.reduce((a, b) => a + b, 0) / games.length : null) : seasonStat?.appliedAverage;
     // ESPN returns the player's last 82 games, so this is the end of last season.
     const lastSeason = logs.filter((s) => s.seasonId === season - 1).map((s) => s.appliedTotal as number);
     const rd = p.injuryDetails?.expectedReturnDate as number[] | undefined;
@@ -242,7 +251,7 @@ export function parsePlayers(kona: Json, season: number, abbrevByProId: Record<n
       positions,
       injuryStatus: p.injuryStatus ?? 'ACTIVE',
       returnDate: p.injuryStatus === 'ACTIVE' ? null : returnDate,
-      fpgSeason: seasonStat?.appliedAverage != null ? round1(seasonStat.appliedAverage) : null,
+      fpgSeason: seasonAvg != null ? round1(seasonAvg) : null,
       fpgLast15: last15?.appliedAverage != null ? round1(last15.appliedAverage) : null,
       fpgProjected: proj?.appliedAverage != null ? round1(proj.appliedAverage) : null,
       sdGame: gameSd(games),

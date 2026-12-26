@@ -6,7 +6,7 @@ import type { Core } from './data.ts';
 import { prime } from './data.ts';
 import { addDays, zonedParts } from './lib/dates.ts';
 import { MODEL } from './lib/model.ts';
-import { buildFromRaw, fetchLiveDay, fetchRaw, type LeagueConfig } from './lib/pipeline.ts';
+import { buildFromRaw, fetchLiveDay, fetchRaw, playedSince, type LeagueConfig } from './lib/pipeline.ts';
 import type { Meta, Team } from './lib/types.ts';
 
 const ESPN = 'https://lm-api-reads.fantasy.espn.com';
@@ -15,6 +15,19 @@ async function getJson(url: string, headers: Record<string, string> = {}): Promi
   const res = await fetch(url, { headers: { Accept: 'application/json', ...headers }, cache: 'no-store' });
   if (!res.ok) throw new Error(`ESPN returned ${res.status}`);
   return res.json();
+}
+
+/** Have games been played since this data was made? Cheap check (NBA scoreboard only) before an automatic refresh. */
+export async function hasNewGames(core: Core): Promise<boolean> {
+  const since = Date.parse(core.meta.generatedAt);
+  if (Date.now() - since < 10 * 60_000) return false;
+  const today = zonedParts(new Date(), 'America/New_York').date;
+  const boards = await Promise.all(
+    [addDays(today, -1), today].map((d) =>
+      getJson(`https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=${d.replace(/-/g, '')}`),
+    ),
+  );
+  return boards.some((b) => playedSince(b, since));
 }
 
 export async function liveRefresh(core: Core, onProgress: (done: number, total: number) => void): Promise<void> {

@@ -21,3 +21,16 @@ Changes (`config/model.json`):
   (FP/G × (1 + 0.10·N(0,1))) shared by all their games. With all three, team totals' spread matched.
 
 Effect: early-week percentages move 5–10 points toward 50%; nearly decided weeks barely move.
+
+## Update (Dec 25, 2026): model version 3
+
+- **Last season fades out.** Weeks 2–9 (754 player-weeks): the 8-game prior clearly helps under 10
+  games (RMSE 11.2 → 9.7) and makes no reliable difference from about 15. It now keeps full weight to
+  `priorFadeStart` = 10 games and reaches zero at `priorFadeEnd` = 20. Overall RMSE is unchanged (9.16).
+- **Day-to-day players recover.** In the site's daily snapshots, players listed day-to-day played 62%
+  of games that day, 65–70% 2–6 days later, about 80% 7–13 days later and 87% after 14 days; healthy
+  players sit at 97% the same day and 89% ten days later. Play chance now starts at 0.6 and climbs in a
+  straight line to a healthy player's 0.95 over `dayToDayRecoveryDays` = 14. Each new day they are still
+  listed restarts the climb. Small sample: about 85 same-day games.
+- **Unfinished games are left out of averages.** ESPN adds a game to the season average while it is
+  still being played; Refresh waits for the final.

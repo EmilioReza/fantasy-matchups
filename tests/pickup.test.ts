@@ -12,7 +12,7 @@ const week = { dates: ['2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19'], 
 
 describe('what-if pickups', () => {
   it('only counts the pro team games still to be played', () => {
-    const row = pickupRow(fa, week, ['2026-11-16', '2026-11-18', '2026-11-19']);
+    const row = pickupRow(fa, week, ['2026-11-16', '2026-11-18', '2026-11-19'], '2026-11-18');
     expect(row.remaining.map((g) => g.date)).toEqual(['2026-11-18', '2026-11-19']);
     expect(row.dailyStatus['2026-11-16']).toBe('not_rostered');
     expect(row.starter).toBe(true);
@@ -20,7 +20,7 @@ describe('what-if pickups', () => {
     expect(projectTeam([toSimPlayer(row, undefined)]).projected).toBeCloseTo(2 * 0.95 * 30, 1);
   });
   it('whole future week counts for an upcoming week', () => {
-    const row = pickupRow(fa, { dates: week.dates, finalDates: [] }, week.dates);
+    const row = pickupRow(fa, { dates: week.dates, finalDates: [] }, week.dates, '2026-11-15');
     expect(row.remaining).toHaveLength(4);
   });
   it('pickup survives pruning and edits, and removes cleanly', () => {

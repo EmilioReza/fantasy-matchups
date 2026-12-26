@@ -3,7 +3,7 @@ import { MODEL, playProbability, playerFpg, playerSd, type ModelConfig } from '.
 import type { DayStatus, LineupRow, Player, Week } from './types.ts';
 
 /** Days already played count as "not on this roster"; the rest are scheduled games or off days. */
-export function pickupRow(player: Player, week: Pick<Week, 'dates' | 'finalDates'>, proGames: string[], cfg: ModelConfig = MODEL): LineupRow {
+export function pickupRow(player: Player, week: Pick<Week, 'dates' | 'finalDates'>, proGames: string[], today: string, cfg: ModelConfig = MODEL): LineupRow {
   const final = new Set(week.finalDates);
   const games = new Set(proGames);
   const daily: LineupRow['daily'] = {};
@@ -14,7 +14,7 @@ export function pickupRow(player: Player, week: Pick<Week, 'dates' | 'finalDates
     if (final.has(d)) dailyStatus[d] = 'not_rostered';
     else if (games.has(d)) {
       dailyStatus[d] = 'scheduled';
-      remaining.push({ date: d, p: playProbability(player.injuryStatus, player.returnDate, d, cfg) });
+      remaining.push({ date: d, p: playProbability(player.injuryStatus, player.returnDate, d, today, cfg) });
     } else dailyStatus[d] = 'no_game';
   }
   const fpg = playerFpg(player, cfg);

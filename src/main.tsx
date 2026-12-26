@@ -1,10 +1,10 @@
 import { render } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import './styles/tokens.css';
 import './styles/app.css';
 import { loadCore, loadWeek, type Core } from './data.ts';
 import { useMyTeam } from './myTeam.ts';
-import { liveRefresh } from './live.ts';
+import { hasNewGames, liveRefresh } from './live.ts';
 import { asOf, weekLabel } from './format.ts';
 import { MODEL } from './lib/model.ts';
 import { readKey, writeKey } from './lib/overrides.ts';
@@ -65,25 +65,45 @@ function ThemeToggle() {
   );
 }
 
-/** Pulls fresh points, lineups and injuries straight from ESPN. */
+/**
+ * Pulls fresh points, averages, lineups and injuries straight from ESPN. Also runs by itself when the
+ * page is opened, or returned to, and games have been played since the data was made.
+ */
 function RefreshButton({ core, onDone }: { core: Core; onDone: () => void }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const run = async () => {
+  const running = useRef(false);
+  const run = async (auto = false) => {
+    if (running.current) return;
+    running.current = true;
     setBusy('Refreshing…');
     setErr(null);
     try {
       await liveRefresh(core, (d, t) => setBusy(`Refreshing… ${Math.min(100, Math.round((d / t) * 100))}%`));
       onDone();
     } catch (e) {
-      setErr(`Couldn't refresh from ESPN (${(e as Error).message}). Showing the last saved data.`);
+      if (!auto) setErr(`Couldn't refresh from ESPN (${(e as Error).message}). Showing the last saved data.`);
     } finally {
+      running.current = false;
       setBusy(null);
     }
   };
+  useEffect(() => {
+    let live = true;
+    const check = () => {
+      if (document.visibilityState !== 'visible' || running.current) return;
+      hasNewGames(core).then((yes) => { if (yes && live) run(true); }, () => {});
+    };
+    check();
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      live = false;
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, [core]);
   return (
     <>
-      <button class="btn refresh-btn" type="button" onClick={run} disabled={!!busy} aria-live="polite" title="Get the latest points, lineups and injuries from ESPN">
+      <button class="btn refresh-btn" type="button" onClick={() => run()} disabled={!!busy} aria-live="polite" title="Get the latest points, lineups and injuries from ESPN">
         <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" class={busy ? 'spin' : ''}>
           <path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
         </svg>

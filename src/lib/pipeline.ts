@@ -177,6 +177,15 @@ export async function fetchLiveDay(getJson: (url: string) => Promise<any>, date:
   return { date, byProTeam };
 }
 
+/** Has any NBA game been on since `since`? True while it is played and once it ends, until data is newer than it. */
+export function playedSince(scoreboard: any, since: number): boolean {
+  const LONGEST_GAME = 3.25 * 3_600_000;
+  return (scoreboard.events ?? []).some((ev: any) => {
+    const state = ev.competitions?.[0]?.status?.type?.state ?? ev.status?.type?.state;
+    return (state === 'in' || state === 'post') && Date.parse(ev.date) + LONGEST_GAME > since;
+  });
+}
+
 /** Share of a 48-minute game left, from the period and clock ("7:42" or "38.2"). Overtime counts as nearly done. */
 export function gameLeft(period: number, clock: string): number {
   const [a, b] = clock.split(':');
@@ -214,7 +223,9 @@ export function buildFromRaw(raw: RawData, cfg: LeagueConfig, opts: BuildOptions
   const settings = parseSettings(raw.league);
   const pro = parseProSchedule(raw.pro);
   const abbrev = Object.fromEntries(Object.entries(pro.teams).map(([id, t]) => [id, t.abbrev]));
-  const players = parsePlayers(raw.players, cfg.season, abbrev);
+  const inProgress = (proTeamId: number, sp: number) =>
+    opts.live?.byProTeam[proTeamId]?.state === 'in' && spToDate(pro.day1, sp) === opts.live.date;
+  const players = parsePlayers(raw.players, cfg.season, abbrev, inProgress);
   const dayRosters: DayRosters = {};
   for (const [sp, day] of Object.entries(raw.days)) dayRosters[Number(sp)] = parseDayRoster(day, Number(sp));
   const plannedRosters: NonNullable<BuildInputs['plannedRosters']> = {};
@@ -238,7 +249,7 @@ export function buildFromRaw(raw: RawData, cfg: LeagueConfig, opts: BuildOptions
   const weeks = periods.map((mp) => buildWeek({ ...inp, trials: opts.trials?.(mp, current) ?? MODEL.trials }, mp, warnings));
 
   const rostered = new Set(inp.teams.flatMap((t) => t.roster.map((r) => r.playerId)));
-  const freeAgents = parsePlayers(raw.freeAgents, cfg.season, abbrev)
+  const freeAgents = parsePlayers(raw.freeAgents, cfg.season, abbrev, inProgress)
     .filter((p) => !rostered.has(p.playerId) && p.proTeam !== 'FA')
     .sort((a, b) => modelFpg(b) - modelFpg(a));
 

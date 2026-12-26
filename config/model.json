@@ -1,13 +1,16 @@
 {
-  "version": 2,
+  "version": 3,
   "playProbability": {
     "active": 0.95,
-    "dayToDay": 0.7,
+    "dayToDay": 0.6,
     "outBeforeReturn": 0,
     "outAfterReturn": 0.95,
     "outNoReturn": 0
   },
+  "dayToDayRecoveryDays": 14,
   "priorWeightGames": 8,
+  "priorFadeStart": 10,
+  "priorFadeEnd": 20,
   "minGamesForSd": 8,
   "sdFallbackFraction": 0.47,
   "minGamesForSpread": 15,

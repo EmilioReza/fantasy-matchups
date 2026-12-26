@@ -150,12 +150,12 @@ export function buildWeek(inp: BuildInputs, mp: number, warnings: BuildWarning[]
             } else if (g?.state === 'in') {
               daily[date] = e.points ?? 0;
               dailyStatus[date] = 'live';
-              const p = e.points != null ? 1 : playProbability(info?.injuryStatus, info?.returnDate ?? null, date, cfg);
+              const p = e.points != null ? 1 : playProbability(info?.injuryStatus, info?.returnDate ?? null, date, inp.todayET, cfg);
               if (g.left > 0) remaining.push({ date, p, scale: Math.round(g.left * 1000) / 1000 });
             } else {
               daily[date] = null;
               dailyStatus[date] = 'scheduled';
-              remaining.push({ date, p: playProbability(info?.injuryStatus, info?.returnDate ?? null, date, cfg) });
+              remaining.push({ date, p: playProbability(info?.injuryStatus, info?.returnDate ?? null, date, inp.todayET, cfg) });
             }
             if (starting && e.points != null) actual += e.points;
           }
@@ -165,7 +165,7 @@ export function buildWeek(inp: BuildInputs, mp: number, warnings: BuildWarning[]
           else if (hasGame) {
             dailyStatus[date] = 'scheduled';
             gamesThisPeriod++;
-            const p = playProbability(info?.injuryStatus, info?.returnDate ?? null, date, cfg);
+            const p = playProbability(info?.injuryStatus, info?.returnDate ?? null, date, inp.todayET, cfg);
             remaining.push({ date, p });
           } else dailyStatus[date] = 'no_game';
         }
